@@ -1,6 +1,6 @@
 # Phase 13 - History range controls
 
-Status: draft (2026-11-29)
+Status: done (2026-11-29)
 
 Goal: give the market history panel explicit, predictable range controls so a
 user can jump to a common window, choose exact start and end dates, and include
@@ -120,35 +120,48 @@ time-zone or non-UTC local dates, and ESI fetch or cache changes.
 
 ## Acceptance criteria
 
-- [ ] The Range menu offers exactly 1 week, 1 month, 3 months, 1 year, and All
+- [x] The Range menu offers exactly 1 week, 1 month, 3 months, 1 year, and All
       available, and each selects the documented window.
-- [ ] Every preset and the default range ends at the current UTC date, even
+- [x] Every preset and the default range ends at the current UTC date, even
       when the newest ESI observation is older.
-- [ ] Today is inside every preset window even when ESI has no observation for
+- [x] Today is inside every preset window even when ESI has no observation for
       it; no bar is fabricated for a missing day.
-- [ ] Custom From and To inputs select any ordered range inside the available
+- [x] Custom From and To inputs select any ordered range inside the available
       history.
-- [ ] The To date can be set through the current UTC date even when the latest
+- [x] The To date can be set through the current UTC date even when the latest
       ESI observation is earlier.
-- [ ] A To date after today is clamped by the resolver and cannot be entered
+- [x] A To date after today is clamped by the resolver and cannot be entered
       through the date input.
-- [ ] Moving From past To moves To forward; moving To before From moves From
+- [x] Moving From past To moves To forward; moving To before From moves From
       back.
-- [ ] The price chart, volume chart, and plotted-data table all use the same
+- [x] The price chart, volume chart, and plotted-data table all use the same
       resolved window.
-- [ ] Missing days stay missing; an empty window shows the no-observations
+- [x] Missing days stay missing; an empty window shows the no-observations
       message instead of fabricated bars.
-- [ ] Settings persist in `apolloeve-chart-settings` across panels, items, hubs,
+- [x] Settings persist in `apolloeve-chart-settings` across panels, items, hubs,
       and reloads; malformed or unavailable settings fall back safely.
-- [ ] Settings saved by the previous version at the old data edge migrate once
+- [x] Settings saved by the previous version at the old data edge migrate once
       to the today-anchored default instead of keeping the chart ending before
       today.
-- [ ] A saved range outside the available bounds falls back to the default
+- [x] A saved range outside the available bounds falls back to the default
       one-year range and is rewritten.
-- [ ] Range resolution and the absorbed end-date-through-today cases are
+- [x] Range resolution and the absorbed end-date-through-today cases are
       covered by fixture tests in the UI-free module.
-- [ ] `npm run typecheck`, `npm test`, and `npm run build` pass.
+- [x] `npm run typecheck`, `npm test`, and `npm run build` pass.
 
 ## Verification notes
 
-(fill in after the phase is implemented and verified)
+Implemented 2026-11-29.
+
+- `src/app/history-range.test.ts` covers the observation bounds, the
+  today-anchored default, all five presets, clamping to the earliest
+  observation and today, empty windows, deliberate past end dates, and
+  out-of-bounds fallback. It uses the committed `history-forge-tritanium`
+  fixture (earliest 2025-10-01, latest 2026-11-18).
+- `src/app/chart-settings.test.ts` covers the range-version migration: settings
+  from before this phase discard their dates but keep the candle unit, while
+  current settings keep valid dates and fall back on invalid values.
+- The panel renders the five presets, ends them at today, caps the To input at
+  the current UTC date, and uses the shared resolver for the price chart,
+  volume chart, and plotted-data table.
+- `npm run typecheck`, `npm test` (122 tests), and `npm run build` pass.
