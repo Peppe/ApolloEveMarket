@@ -21,8 +21,6 @@ import {
 } from "chart.js";
 import {
   aggregateHistory,
-  defaultHistoryRange,
-  type EsiMarketHistory,
   type HistoryRangeBar,
   type HistoryUnit,
   type HubKey,
@@ -32,10 +30,26 @@ import {
   type MarketHistoryResult,
 } from "./actions";
 import {
+  DEFAULT_SETTINGS,
+  isDate,
+  isHistoryUnit,
+  parseSettings,
+  SETTINGS_KEY,
+  type ChartSettings,
+} from "./chart-settings";
+import {
   formatHistoryTooltipPrice,
   historyTrend,
   showAverageMarker,
 } from "./history-chart";
+import {
+  availableHistoryRange,
+  getHistoryBounds,
+  isHistoryRangePreset,
+  presetHistoryRange,
+  utcDateToday,
+  type HistoryRangePreset,
+} from "./history-range";
 import {
   MarketPanelHost,
   type MarketPanelMode,
@@ -52,15 +66,7 @@ ChartJS.register(
   Legend,
 );
 
-const SETTINGS_KEY = "apolloeve-chart-settings";
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-interface ChartSettings {
-  readonly unit: HistoryUnit;
-  readonly startDate: string;
-  readonly endDate: string;
-  readonly panelMode: "history";
-}
 
 interface HistoryPanelProps {
   readonly panelId: string;
@@ -70,82 +76,6 @@ interface HistoryPanelProps {
   readonly customRegionId?: number;
   readonly panelMode: MarketPanelMode;
   readonly onPanelModeChange: (mode: MarketPanelMode) => void;
-}
-
-const DEFAULT_SETTINGS: ChartSettings = {
-  unit: "day",
-  startDate: "",
-  endDate: "",
-  panelMode: "history",
-};
-
-function isDate(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-  const timestamp = Date.parse(`${value}T00:00:00Z`);
-  return (
-    Number.isFinite(timestamp) &&
-    new Date(timestamp).toISOString().slice(0, 10) === value
-  );
-}
-
-function isHistoryUnit(value: unknown): value is HistoryUnit {
-  return (
-    value === "day" ||
-    value === "3-days" ||
-    value === "week" ||
-    value === "month"
-  );
-}
-
-function parseSettings(value: string | null): ChartSettings {
-  if (value === null) return DEFAULT_SETTINGS;
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (typeof parsed !== "object" || parsed === null) return DEFAULT_SETTINGS;
-    const data = parsed as Record<string, unknown>;
-    const unit = isHistoryUnit(data.unit) ? data.unit : DEFAULT_SETTINGS.unit;
-    return {
-      unit,
-      startDate: isDate(data.startDate) ? data.startDate : "",
-      endDate: isDate(data.endDate) ? data.endDate : "",
-      panelMode: "history",
-    };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
-
-function getHistoryBounds(
-  rows: readonly EsiMarketHistory[],
-): { earliest: string; latest: string } | null {
-  if (rows.length === 0) return null;
-  const dates = rows.map((row) => row.date).sort();
-  const earliest = dates[0];
-  const latest = dates[dates.length - 1];
-  return earliest === undefined || latest === undefined
-    ? null
-    : { earliest, latest };
-}
-
-function availableRange(
-  rows: readonly EsiMarketHistory[],
-  settings: ChartSettings,
-): { startDate: string; endDate: string } | null {
-  const bounds = getHistoryBounds(rows);
-  const defaultRange = defaultHistoryRange(rows);
-  if (bounds === null || defaultRange === null) return null;
-
-  if (!settings.startDate || !settings.endDate) return defaultRange;
-  if (settings.endDate < bounds.earliest || settings.startDate > bounds.latest) {
-    return defaultRange;
-  }
-  const startDate =
-    settings.startDate < bounds.earliest ? bounds.earliest : settings.startDate;
-  const endDate =
-    settings.endDate > bounds.latest ? bounds.latest : settings.endDate;
-  return startDate > endDate ? defaultRange : { startDate, endDate };
 }
 
 function formatPrice(value: number): string {
@@ -451,6 +381,7 @@ export function HistoryPanel({
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const priceCanvasRef = useRef<HTMLCanvasElement>(null);
   const volumeCanvasRef = useRef<HTMLCanvasElement>(null);
+  const today = utcDateToday();
 
   useEffect(() => {
     try {
@@ -486,7 +417,7 @@ export function HistoryPanel({
 
   useEffect(() => {
     if (!settingsReady || result?.status !== "ok") return;
-    const range = availableRange(result.history, settings);
+    const range = availableHistoryRange(result.history, settings, today);
     if (range === null) return;
     if (
       settings.startDate !== range.startDate ||
@@ -498,7 +429,7 @@ export function HistoryPanel({
         endDate: range.endDate,
       }));
     }
-  }, [settingsReady, result, settings]);
+  }, [settingsReady, result, settings, today]);
 
   useEffect(() => {
     if (!settingsReady || storageUnavailable) return;
@@ -511,8 +442,10 @@ export function HistoryPanel({
 
   const range = useMemo(
     () =>
-      result?.status === "ok" ? availableRange(result.history, settings) : null,
-    [result, settings.startDate, settings.endDate],
+      result?.status === "ok"
+        ? availableHistoryRange(result.history, settings, today)
+        : null,
+    [result, settings.startDate, settings.endDate, today],
   );
   const points = useMemo(
     () =>
@@ -550,18 +483,11 @@ export function HistoryPanel({
     }));
   }
 
-  function chooseRange(days: number | null) {
-    if (bounds === null) return;
-    const end = dateTimestamp(bounds.latest);
-    const start =
-      days === null
-        ? dateTimestamp(bounds.earliest)
-        : Math.max(dateTimestamp(bounds.earliest), end - (days - 1) * DAY_MS);
-    setSettings((current) => ({
-      ...current,
-      startDate: new Date(start).toISOString().slice(0, 10),
-      endDate: bounds.latest,
-    }));
+  function choosePreset(preset: HistoryRangePreset) {
+    if (result?.status !== "ok") return;
+    const range = presetHistoryRange(result.history, preset, today);
+    if (range === null) return;
+    setSettings((current) => ({ ...current, ...range }));
   }
 
   return (
@@ -610,15 +536,14 @@ export function HistoryPanel({
                 value=""
                 onChange={(event) => {
                   const preset = event.target.value;
-                  if (preset === "all") chooseRange(null);
-                  else if (preset !== "") chooseRange(Number(preset));
+                  if (isHistoryRangePreset(preset)) choosePreset(preset);
                 }}
               >
                 <option value="">Choose range</option>
-                <option value="30">1 month</option>
-                <option value="90">3 months</option>
-                <option value="180">6 months</option>
-                <option value="365">1 year</option>
+                <option value="1-week">1 week</option>
+                <option value="1-month">1 month</option>
+                <option value="3-months">3 months</option>
+                <option value="1-year">1 year</option>
                 <option value="all">All available</option>
               </select>
             </label>
@@ -637,7 +562,7 @@ export function HistoryPanel({
               <input
                 type="date"
                 min={range.startDate}
-                max={bounds?.latest}
+                max={today}
                 value={range.endDate}
                 onChange={(event) => updateEndDate(event.target.value)}
               />

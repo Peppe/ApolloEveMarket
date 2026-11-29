@@ -15,7 +15,7 @@ export { EsiError, createEsiClient } from "./esi-client";
 export type { EsiClient, EsiClientOptions } from "./esi-client";
 export type { EsiIdEntry, EsiIdsResponse, EsiOrder, EsiTypeInfo } from "./esi-types";
 export type { EsiMarketHistory } from "./esi-types";
-export { aggregateHistory, defaultHistoryRange } from "./history";
+export { aggregateHistory } from "./history";
 export type { HistoryRangeBar, HistoryUnit } from "./history";
 export { prepareOrderBook } from "./order-book";
 export type { OrderBook, OrderBookFilter, OrderBookRow } from "./order-book";

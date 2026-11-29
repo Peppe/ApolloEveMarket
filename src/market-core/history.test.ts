@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EsiMarketHistory } from "./esi-types";
-import { aggregateHistory, defaultHistoryRange } from "./history";
+import { aggregateHistory } from "./history";
 import { readFixtureJson } from "./testing/fixtures";
 
 const history = readFixtureJson<EsiMarketHistory[]>("history-forge-tritanium");
@@ -62,7 +62,7 @@ describe("aggregateHistory", () => {
     expect(aggregateHistory(data, "month")[0]?.volume).toBe(23);
   });
 
-  it("filters requested date bounds and defaults to the latest year of data", () => {
+  it("filters requested date bounds", () => {
     const bounded = aggregateHistory(
       history,
       "day",
@@ -70,16 +70,6 @@ describe("aggregateHistory", () => {
       history[2]?.date,
     );
     expect(bounded).toHaveLength(2);
-
-    const range = defaultHistoryRange(history);
     expect(history).toHaveLength(414);
-    expect(range).toEqual({
-      startDate: "2025-11-18",
-      endDate: "2026-11-18",
-    });
-  });
-
-  it("returns no default range for an empty history", () => {
-    expect(defaultHistoryRange([])).toBeNull();
   });
 });

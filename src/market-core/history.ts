@@ -105,18 +105,3 @@ export function aggregateHistory(
     volume: group.volume,
   }));
 }
-
-export function defaultHistoryRange(
-  history: readonly EsiMarketHistory[],
-): { startDate: string; endDate: string } | null {
-  if (history.length === 0) return null;
-  const dates = history.map((row) => row.date).sort();
-  const endDate = dates[dates.length - 1];
-  const earliest = dates[0];
-  if (endDate === undefined || earliest === undefined) return null;
-
-  const oneYearBefore = new Date(`${endDate}T00:00:00Z`);
-  oneYearBefore.setUTCFullYear(oneYearBefore.getUTCFullYear() - 1);
-  const startDate = oneYearBefore.toISOString().slice(0, 10);
-  return { startDate: startDate < earliest ? earliest : startDate, endDate };
-}
