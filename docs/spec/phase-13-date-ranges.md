@@ -88,7 +88,15 @@ time-zone or non-UTC local dates, and ESI fetch or cache changes.
 ## Settings persistence
 
 - Settings continue to use the `apolloeve-chart-settings` local-storage key.
-- Stored fields remain candle unit, start date, end date, and panel mode.
+- Stored fields remain candle unit, start date, end date, and panel mode, plus
+  a version marker used only to migrate the old range behavior.
+- Settings written before this phase may end at the old data edge, the latest
+  observation. On first load after this phase, treat those settings as having
+  no saved range and apply the today-anchored default instead of carrying the
+  old end date forward.
+- Settings written after this phase keep deliberate custom dates, including a
+  deliberately chosen past end date. Do not guess the migration from the dates
+  alone; use the version marker.
 - Range settings are shared by every item, hub, and market scope; they are not
   stored per item.
 - A preset or date edit saves immediately and applies to the next opened panel.
@@ -132,6 +140,9 @@ time-zone or non-UTC local dates, and ESI fetch or cache changes.
       message instead of fabricated bars.
 - [ ] Settings persist in `apolloeve-chart-settings` across panels, items, hubs,
       and reloads; malformed or unavailable settings fall back safely.
+- [ ] Settings saved by the previous version at the old data edge migrate once
+      to the today-anchored default instead of keeping the chart ending before
+      today.
 - [ ] A saved range outside the available bounds falls back to the default
       one-year range and is rewritten.
 - [ ] Range resolution and the absorbed end-date-through-today cases are
