@@ -14,8 +14,9 @@ unchanged.
 
 - Phase 8 added the inline history panel, a Range menu (1 month, 3 months,
   6 months, 1 year, all), From and To date inputs, and saved chart settings.
-- The panel currently caps the end date at the latest ESI observation, so a
-  user cannot select today while ESI history lags behind the current date.
+- The panel currently ends presets at the latest ESI observation and caps the
+  end date there, so a user cannot see today while ESI history lags behind the
+  current date.
 - The pending `feat/history-end-date-today` branch moves range calculation into
   `src/app/history-range.ts` and allows an end date through the current UTC
   date. This phase absorbs that work and completes the control set.
@@ -36,14 +37,15 @@ time-zone or non-UTC local dates, and ESI fetch or cache changes.
 - `today` is the current UTC date, supplied by the same helper the panel uses.
 - Available bounds are the earliest and latest daily observations returned by
   ESI for the selected item and market scope.
-- The default range is unchanged: one year ending at the latest available
-  observation, clamped to the earliest observation when less than a year
-  exists.
+- The default range is one year ending at today (UTC), clamped to the earliest
+  observation when less than a year exists.
+- Every preset and the default range ends at today (UTC), so the current day is
+  always the right edge even when ESI has no observation for it yet.
 - A saved range is usable when both dates are present, valid, ordered, and it
   overlaps the selectable window (`endDate >= earliest` and
   `startDate <= today`).
 - A usable range is clamped: the start moves up to `earliest` and the end moves
-  down to `today`.
+  down to `today`. A deliberate custom end date before today is preserved.
 - If the saved range is missing, malformed, out of bounds, or inverted after
   clamping, the default range is used instead. The resolved range is written
   back to local storage so the fallback sticks.
@@ -57,13 +59,12 @@ time-zone or non-UTC local dates, and ESI fetch or cache changes.
 
 - The Range menu offers five choices: `1 week`, `1 month`, `3 months`,
   `1 year`, and `All available`.
-- A preset ends at the latest available observation, so it always contains
-  data when the item has any history. A user can then move the end date
-  forward through today with the To input.
-- A preset of N days selects N calendar days ending at the latest observation,
-  clamped to the earliest observation.
-- `All available` selects the earliest observation through the latest
-  observation.
+- A preset ends at today (UTC), not at the latest available observation, so
+  the selected window always includes the current day. If ESI has no
+  observation for today yet, the day remains visible but empty.
+- A preset of N days selects N calendar days ending today, clamped to the
+  earliest observation.
+- `All available` selects the earliest observation through today.
 - Choosing a preset replaces both dates in the saved settings immediately.
 - The menu shows a neutral "Choose range" placeholder and does not claim a
   preset stays active after the user edits a date manually.
@@ -113,6 +114,10 @@ time-zone or non-UTC local dates, and ESI fetch or cache changes.
 
 - [ ] The Range menu offers exactly 1 week, 1 month, 3 months, 1 year, and All
       available, and each selects the documented window.
+- [ ] Every preset and the default range ends at the current UTC date, even
+      when the newest ESI observation is older.
+- [ ] Today is inside every preset window even when ESI has no observation for
+      it; no bar is fabricated for a missing day.
 - [ ] Custom From and To inputs select any ordered range inside the available
       history.
 - [ ] The To date can be set through the current UTC date even when the latest
