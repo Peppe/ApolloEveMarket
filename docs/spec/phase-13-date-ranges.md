@@ -1,0 +1,138 @@
+# Phase 13 - History range controls
+
+Status: draft (2026-11-29)
+
+Goal: give the market history panel explicit, predictable range controls so a
+user can jump to a common window, choose exact start and end dates, and include
+the current day even when ESI's newest daily observation is older.
+
+This phase extends the "Date range and zoom" behavior of Phase 8. The rest of
+the panel - candle unit, market scope, charts, loading and caching - is
+unchanged.
+
+## Starting point
+
+- Phase 8 added the inline history panel, a Range menu (1 month, 3 months,
+  6 months, 1 year, all), From and To date inputs, and saved chart settings.
+- The panel currently caps the end date at the latest ESI observation, so a
+  user cannot select today while ESI history lags behind the current date.
+- The pending `feat/history-end-date-today` branch moves range calculation into
+  `src/app/history-range.ts` and allows an end date through the current UTC
+  date. This phase absorbs that work and completes the control set.
+
+## Scope
+
+In: a fixed set of range presets, custom From and To date inputs, an end date
+selectable through the current UTC date, shared range resolution moved to a
+UI-free module, chained start/end inputs, saved-range fallback, and tests.
+
+Out: new candle units or chart types, range state in share URLs, pricing an
+inventory from historical data, server-side or per-item range persistence,
+time-zone or non-UTC local dates, and ESI fetch or cache changes.
+
+## Range model
+
+- All dates are ISO `YYYY-MM-DD` calendar dates interpreted in UTC.
+- `today` is the current UTC date, supplied by the same helper the panel uses.
+- Available bounds are the earliest and latest daily observations returned by
+  ESI for the selected item and market scope.
+- The default range is unchanged: one year ending at the latest available
+  observation, clamped to the earliest observation when less than a year
+  exists.
+- A saved range is usable when both dates are present, valid, ordered, and it
+  overlaps the selectable window (`endDate >= earliest` and
+  `startDate <= today`).
+- A usable range is clamped: the start moves up to `earliest` and the end moves
+  down to `today`.
+- If the saved range is missing, malformed, out of bounds, or inverted after
+  clamping, the default range is used instead. The resolved range is written
+  back to local storage so the fallback sticks.
+- A valid range may contain no observations; the panel then shows its existing
+  "No history observations in this date range." message. Missing dates are
+  never filled with zero, copied forward, or otherwise fabricated.
+- Empty history keeps the existing "No market history is available for this
+  item." state and does not render range controls.
+
+## Presets
+
+- The Range menu offers five choices: `1 week`, `1 month`, `3 months`,
+  `1 year`, and `All available`.
+- A preset ends at the latest available observation, so it always contains
+  data when the item has any history. A user can then move the end date
+  forward through today with the To input.
+- A preset of N days selects N calendar days ending at the latest observation,
+  clamped to the earliest observation.
+- `All available` selects the earliest observation through the latest
+  observation.
+- Choosing a preset replaces both dates in the saved settings immediately.
+- The menu shows a neutral "Choose range" placeholder and does not claim a
+  preset stays active after the user edits a date manually.
+
+## Custom dates
+
+- The From input accepts dates from the earliest available observation through
+  the current To value.
+- The To input accepts dates from the current From value through today (UTC).
+- Both inputs render the resolved range, not the raw saved values, so a
+  clamped or defaulted range is visible.
+- Moving From past To moves To forward to the same date.
+- Moving To before From moves From back to the same date.
+- Clearing an input or entering an incomplete date is ignored; the previous
+  valid range stays in place.
+- The native date picker is keyboard operable and keeps the existing labels and
+  focus styling.
+- Changing either date rerenders the price-range chart, the volume chart, and
+  the plotted-data table from the same start and end boundary.
+
+## Settings persistence
+
+- Settings continue to use the `apolloeve-chart-settings` local-storage key.
+- Stored fields remain candle unit, start date, end date, and panel mode.
+- Range settings are shared by every item, hub, and market scope; they are not
+  stored per item.
+- A preset or date edit saves immediately and applies to the next opened panel.
+- Opening a panel or selecting an item is not persisted.
+- Missing keys, malformed JSON, unknown candle units, and non-date strings fall
+  back to defaults without blocking the table.
+- When local storage is unavailable, the panel keeps working in memory and
+  continues to show the existing storage notice.
+
+## Range resolution module
+
+- Range calculation lives in `src/app/history-range.ts` and imports nothing
+  from React or Next.js, so it can be tested directly.
+- It exports bounds lookup, UTC today, and a pure resolver that takes the
+  history rows, the saved range, and today's date and returns the resolved
+  range or `null` for empty history.
+- The panel uses the resolver for the initial range and for every settings
+  change; no second copy of the clamping rules remains in the component.
+- The pending `feat/history-end-date-today` branch is the starting point for
+  the module and its tests.
+
+## Acceptance criteria
+
+- [ ] The Range menu offers exactly 1 week, 1 month, 3 months, 1 year, and All
+      available, and each selects the documented window.
+- [ ] Custom From and To inputs select any ordered range inside the available
+      history.
+- [ ] The To date can be set through the current UTC date even when the latest
+      ESI observation is earlier.
+- [ ] A To date after today is clamped by the resolver and cannot be entered
+      through the date input.
+- [ ] Moving From past To moves To forward; moving To before From moves From
+      back.
+- [ ] The price chart, volume chart, and plotted-data table all use the same
+      resolved window.
+- [ ] Missing days stay missing; an empty window shows the no-observations
+      message instead of fabricated bars.
+- [ ] Settings persist in `apolloeve-chart-settings` across panels, items, hubs,
+      and reloads; malformed or unavailable settings fall back safely.
+- [ ] A saved range outside the available bounds falls back to the default
+      one-year range and is rewritten.
+- [ ] Range resolution and the absorbed end-date-through-today cases are
+      covered by fixture tests in the UI-free module.
+- [ ] `npm run typecheck`, `npm test`, and `npm run build` pass.
+
+## Verification notes
+
+(fill in after the phase is implemented and verified)
