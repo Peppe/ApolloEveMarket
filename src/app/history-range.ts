@@ -26,8 +26,12 @@ const PRESET_DAYS: Record<Exclude<HistoryRangePreset, "all">, number> = {
   "1-year": 365,
 };
 
+export interface HistoryRangeSelection extends HistoryDateRange {
+  readonly preset: HistoryRangePreset | "";
+}
+
 export function isHistoryRangePreset(
-  value: string,
+  value: unknown,
 ): value is HistoryRangePreset {
   return (
     value === "1-week" ||
@@ -64,13 +68,8 @@ export function defaultHistoryRange(
   rows: readonly EsiMarketHistory[],
   today: string,
 ): HistoryDateRange | null {
-  const bounds = getHistoryBounds(rows);
-  if (bounds === null || today < bounds.earliest) return null;
-  const startDate = shiftDays(today, -364);
-  return {
-    startDate: startDate < bounds.earliest ? bounds.earliest : startDate,
-    endDate: today,
-  };
+  if (rows.length === 0) return null;
+  return { startDate: shiftDays(today, -364), endDate: today };
 }
 
 export function presetHistoryRange(
@@ -78,16 +77,28 @@ export function presetHistoryRange(
   preset: HistoryRangePreset,
   today: string,
 ): HistoryDateRange | null {
-  const bounds = getHistoryBounds(rows);
-  if (bounds === null || today < bounds.earliest) return null;
+  if (rows.length === 0) return null;
   if (preset === "all") {
-    return { startDate: bounds.earliest, endDate: today };
+    const bounds = getHistoryBounds(rows);
+    return bounds === null
+      ? null
+      : { startDate: bounds.earliest, endDate: today };
   }
-  const startDate = shiftDays(today, -(PRESET_DAYS[preset] - 1));
   return {
-    startDate: startDate < bounds.earliest ? bounds.earliest : startDate,
+    startDate: shiftDays(today, -(PRESET_DAYS[preset] - 1)),
     endDate: today,
   };
+}
+
+export function resolveHistoryRange(
+  rows: readonly EsiMarketHistory[],
+  selection: HistoryRangeSelection,
+  today: string,
+): HistoryDateRange | null {
+  if (selection.preset !== "") {
+    return presetHistoryRange(rows, selection.preset, today);
+  }
+  return availableHistoryRange(rows, selection, today);
 }
 
 export function availableHistoryRange(
@@ -95,16 +106,14 @@ export function availableHistoryRange(
   settings: HistoryDateRange,
   today: string,
 ): HistoryDateRange | null {
-  const bounds = getHistoryBounds(rows);
-  const defaultRange = defaultHistoryRange(rows, today);
-  if (bounds === null || defaultRange === null) return null;
+  if (rows.length === 0) return null;
 
-  if (!settings.startDate || !settings.endDate) return defaultRange;
-  if (settings.endDate < bounds.earliest || settings.startDate > today) {
-    return defaultRange;
+  if (!settings.startDate || !settings.endDate) {
+    return defaultHistoryRange(rows, today);
   }
-  const startDate =
-    settings.startDate < bounds.earliest ? bounds.earliest : settings.startDate;
   const endDate = settings.endDate > today ? today : settings.endDate;
-  return startDate > endDate ? defaultRange : { startDate, endDate };
+  if (settings.startDate > endDate) {
+    return defaultHistoryRange(rows, today);
+  }
+  return { startDate: settings.startDate, endDate };
 }

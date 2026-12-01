@@ -6,6 +6,7 @@ import {
   defaultHistoryRange,
   getHistoryBounds,
   presetHistoryRange,
+  resolveHistoryRange,
   utcDateToday,
 } from "./history-range";
 
@@ -32,9 +33,9 @@ describe("history range helpers", () => {
     expect(defaultHistoryRange([], today)).toBeNull();
   });
 
-  it("clamps the default start to the earliest observation", () => {
+  it("keeps the default window length even before the earliest observation", () => {
     expect(defaultHistoryRange(history, "2025-10-03")).toEqual({
-      startDate: "2025-10-01",
+      startDate: "2024-10-04",
       endDate: "2025-10-03",
     });
   });
@@ -59,10 +60,50 @@ describe("history range helpers", () => {
     });
   });
 
-  it("clamps a preset start to the earliest observation", () => {
+  it("keeps a preset window length even before the earliest observation", () => {
     expect(presetHistoryRange(history, "1-week", "2025-10-03")).toEqual({
-      startDate: "2025-10-01",
+      startDate: "2025-09-27",
       endDate: "2025-10-03",
+    });
+  });
+
+  it("keeps a preset window length for a short-history item", () => {
+    const shortHistory = history.filter((row) => row.date >= "2026-11-01");
+    const selection = {
+      preset: "1-year" as const,
+      startDate: "",
+      endDate: "",
+    };
+
+    expect(resolveHistoryRange(shortHistory, selection, today)).toEqual(fallback);
+    expect(resolveHistoryRange(history, selection, today)).toEqual(fallback);
+    expect(selection).toEqual({
+      preset: "1-year",
+      startDate: "",
+      endDate: "",
+    });
+  });
+
+  it("keeps a custom range for a short-history item without changing the selection", () => {
+    const shortHistory = history.filter((row) => row.date >= "2026-11-01");
+    const selection = {
+      preset: "" as const,
+      startDate: "2025-11-01",
+      endDate: "2026-06-01",
+    };
+
+    expect(resolveHistoryRange(shortHistory, selection, today)).toEqual({
+      startDate: "2025-11-01",
+      endDate: "2026-06-01",
+    });
+    expect(resolveHistoryRange(history, selection, today)).toEqual({
+      startDate: "2025-11-01",
+      endDate: "2026-06-01",
+    });
+    expect(selection).toEqual({
+      preset: "",
+      startDate: "2025-11-01",
+      endDate: "2026-06-01",
     });
   });
 
@@ -96,14 +137,14 @@ describe("history range helpers", () => {
     ).toEqual({ startDate: "2025-11-01", endDate: "2026-06-01" });
   });
 
-  it("clamps a selected start date to the earliest observation", () => {
+  it("keeps a selected start date before the earliest observation", () => {
     expect(
       availableHistoryRange(
         history,
         { startDate: "2025-09-01", endDate: "2026-11-25" },
         today,
       ),
-    ).toEqual({ startDate: "2025-10-01", endDate: "2026-11-25" });
+    ).toEqual({ startDate: "2025-09-01", endDate: "2026-11-25" });
   });
 
   it("allows an empty window without inventing observations", () => {
@@ -122,14 +163,17 @@ describe("history range helpers", () => {
     ).toEqual(fallback);
   });
 
-  it("falls back to the default for unusable saved ranges", () => {
+  it("keeps a saved range that predates the available observations", () => {
     expect(
       availableHistoryRange(
         history,
         { startDate: "2025-01-01", endDate: "2025-09-30" },
         today,
       ),
-    ).toEqual(fallback);
+    ).toEqual({ startDate: "2025-01-01", endDate: "2025-09-30" });
+  });
+
+  it("falls back to the default for unusable saved ranges", () => {
     expect(
       availableHistoryRange(
         history,
