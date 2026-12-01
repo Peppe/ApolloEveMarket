@@ -43,10 +43,9 @@ import {
   showAverageMarker,
 } from "./history-chart";
 import {
-  availableHistoryRange,
-  getHistoryBounds,
   isHistoryRangePreset,
   presetHistoryRange,
+  resolveHistoryRange,
   utcDateToday,
   type HistoryRangePreset,
 } from "./history-range";
@@ -416,22 +415,6 @@ export function HistoryPanel({
   }, [typeId, hubKey, customRegionId]);
 
   useEffect(() => {
-    if (!settingsReady || result?.status !== "ok") return;
-    const range = availableHistoryRange(result.history, settings, today);
-    if (range === null) return;
-    if (
-      settings.startDate !== range.startDate ||
-      settings.endDate !== range.endDate
-    ) {
-      setSettings((current) => ({
-        ...current,
-        startDate: range.startDate,
-        endDate: range.endDate,
-      }));
-    }
-  }, [settingsReady, result, settings, today]);
-
-  useEffect(() => {
     if (!settingsReady || storageUnavailable) return;
     try {
       window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -443,9 +426,9 @@ export function HistoryPanel({
   const range = useMemo(
     () =>
       result?.status === "ok"
-        ? availableHistoryRange(result.history, settings, today)
+        ? resolveHistoryRange(result.history, settings, today)
         : null,
-    [result, settings.startDate, settings.endDate, today],
+    [result, settings.preset, settings.startDate, settings.endDate, today],
   );
   const points = useMemo(
     () =>
@@ -459,35 +442,28 @@ export function HistoryPanel({
         : [],
     [result, range, settings.unit],
   );
-  const bounds = result?.status === "ok" ? getHistoryBounds(result.history) : null;
 
   function updateUnit(unit: HistoryUnit) {
     setSettings((current) => ({ ...current, unit }));
   }
 
   function updateStartDate(startDate: string) {
-    if (!isDate(startDate)) return;
-    setSettings((current) => ({
-      ...current,
-      startDate,
-      endDate: startDate > current.endDate ? startDate : current.endDate,
-    }));
+    if (!isDate(startDate) || startDate > today || range === null) return;
+    const endDate = startDate > range.endDate ? startDate : range.endDate;
+    setSettings((current) => ({ ...current, preset: "", startDate, endDate }));
   }
 
   function updateEndDate(endDate: string) {
-    if (!isDate(endDate)) return;
-    setSettings((current) => ({
-      ...current,
-      startDate: endDate < current.startDate ? endDate : current.startDate,
-      endDate,
-    }));
+    if (!isDate(endDate) || endDate > today || range === null) return;
+    const startDate = endDate < range.startDate ? endDate : range.startDate;
+    setSettings((current) => ({ ...current, preset: "", startDate, endDate }));
   }
 
   function choosePreset(preset: HistoryRangePreset) {
     if (result?.status !== "ok") return;
     const range = presetHistoryRange(result.history, preset, today);
     if (range === null) return;
-    setSettings((current) => ({ ...current, ...range }));
+    setSettings((current) => ({ ...current, preset, ...range }));
   }
 
   return (
@@ -533,13 +509,15 @@ export function HistoryPanel({
             <label>
               Range
               <select
-                value=""
+                value={settings.preset}
                 onChange={(event) => {
                   const preset = event.target.value;
                   if (isHistoryRangePreset(preset)) choosePreset(preset);
                 }}
               >
-                <option value="">Choose range</option>
+                <option value="" disabled>
+                  Custom dates
+                </option>
                 <option value="1-week">1 week</option>
                 <option value="1-month">1 month</option>
                 <option value="3-months">3 months</option>
@@ -551,8 +529,7 @@ export function HistoryPanel({
               From
               <input
                 type="date"
-                min={bounds?.earliest}
-                max={range.endDate}
+                max={today}
                 value={range.startDate}
                 onChange={(event) => updateStartDate(event.target.value)}
               />
@@ -561,7 +538,6 @@ export function HistoryPanel({
               To
               <input
                 type="date"
-                min={range.startDate}
                 max={today}
                 value={range.endDate}
                 onChange={(event) => updateEndDate(event.target.value)}

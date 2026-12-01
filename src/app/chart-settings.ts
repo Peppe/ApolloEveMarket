@@ -1,12 +1,17 @@
 import type { HistoryUnit } from "../market-core";
+import {
+  isHistoryRangePreset,
+  type HistoryRangePreset,
+} from "./history-range";
 
 export const SETTINGS_KEY = "apolloeve-chart-settings";
-export const RANGE_VERSION = 2;
+export const RANGE_VERSION = 3;
 
 export interface ChartSettings {
   readonly unit: HistoryUnit;
   readonly startDate: string;
   readonly endDate: string;
+  readonly preset: HistoryRangePreset | "";
   readonly panelMode: "history";
   readonly rangeVersion: number;
 }
@@ -15,6 +20,7 @@ export const DEFAULT_SETTINGS: ChartSettings = {
   unit: "day",
   startDate: "",
   endDate: "",
+  preset: "1-year",
   panelMode: "history",
   rangeVersion: RANGE_VERSION,
 };
@@ -46,14 +52,31 @@ export function parseSettings(value: string | null): ChartSettings {
     if (typeof parsed !== "object" || parsed === null) return DEFAULT_SETTINGS;
     const data = parsed as Record<string, unknown>;
     const unit = isHistoryUnit(data.unit) ? data.unit : DEFAULT_SETTINGS.unit;
-    const hasCurrentRange = data.rangeVersion === RANGE_VERSION;
-    return {
-      unit,
-      startDate: hasCurrentRange && isDate(data.startDate) ? data.startDate : "",
-      endDate: hasCurrentRange && isDate(data.endDate) ? data.endDate : "",
-      panelMode: "history",
-      rangeVersion: RANGE_VERSION,
-    };
+    if (data.rangeVersion !== RANGE_VERSION) {
+      return { ...DEFAULT_SETTINGS, unit };
+    }
+
+    const startDate = isDate(data.startDate) ? data.startDate : "";
+    const endDate = isDate(data.endDate) ? data.endDate : "";
+    if (isHistoryRangePreset(data.preset)) {
+      return {
+        ...DEFAULT_SETTINGS,
+        unit,
+        preset: data.preset,
+        startDate,
+        endDate,
+      };
+    }
+    if (startDate !== "" && endDate !== "" && startDate <= endDate) {
+      return {
+        ...DEFAULT_SETTINGS,
+        unit,
+        preset: "",
+        startDate,
+        endDate,
+      };
+    }
+    return { ...DEFAULT_SETTINGS, unit };
   } catch {
     return DEFAULT_SETTINGS;
   }

@@ -1,6 +1,6 @@
 # Phase 13 - History range controls
 
-Status: done (2026-11-29)
+Status: done (2026-11-29, updated 2026-12-01)
 
 Goal: give the market history panel explicit, predictable range controls so a
 user can jump to a common window, choose exact start and end dates, and include
@@ -37,18 +37,20 @@ time-zone or non-UTC local dates, and ESI fetch or cache changes.
 - `today` is the current UTC date, supplied by the same helper the panel uses.
 - Available bounds are the earliest and latest daily observations returned by
   ESI for the selected item and market scope.
-- The default range is one year ending at today (UTC), clamped to the earliest
-  observation when less than a year exists.
+- The default range is one year ending at today (UTC). It keeps that full
+  length even when the item has less than a year of observations.
 - Every preset and the default range ends at today (UTC), so the current day is
   always the right edge even when ESI has no observation for it yet.
-- A saved range is usable when both dates are present, valid, ordered, and it
-  overlaps the selectable window (`endDate >= earliest` and
-  `startDate <= today`).
-- A usable range is clamped: the start moves up to `earliest` and the end moves
-  down to `today`. A deliberate custom end date before today is preserved.
-- If the saved range is missing, malformed, out of bounds, or inverted after
-  clamping, the default range is used instead. The resolved range is written
-  back to local storage so the fallback sticks.
+- A saved range is usable when both dates are present, valid, and ordered after
+  the end is capped at today (`startDate <= endDate`).
+- A usable custom range is kept as entered; it is not clamped to the earliest
+  observation, and it may sit entirely before or after the available
+  observations. Only the end moves down to `today`.
+- If the saved range is missing, malformed, starts after today, or is inverted,
+  the default range is used instead.
+- Derived or clamped ranges are never written back to local storage. Only an
+  explicit preset choice or date edit changes the saved settings, so viewing an
+  item with short history cannot shrink the shared range.
 - A valid range may contain no observations; the panel then shows its existing
   "No history observations in this date range." message. Missing dates are
   never filled with zero, copied forward, or otherwise fabricated.
@@ -62,20 +64,22 @@ time-zone or non-UTC local dates, and ESI fetch or cache changes.
 - A preset ends at today (UTC), not at the latest available observation, so
   the selected window always includes the current day. If ESI has no
   observation for today yet, the day remains visible but empty.
-- A preset of N days selects N calendar days ending today, clamped to the
-  earliest observation.
-- `All available` selects the earliest observation through today.
-- Choosing a preset replaces both dates in the saved settings immediately.
-- The menu shows a neutral "Choose range" placeholder and does not claim a
-  preset stays active after the user edits a date manually.
+- A fixed preset of N days selects N calendar days ending today regardless of
+  the item's available history; days without observations stay empty.
+- `All available` selects the item's earliest observation through today.
+- Choosing a preset stores the preset and its dates in the saved settings
+  immediately, and the menu keeps showing that preset.
+- The menu shows `Custom dates` when no preset is active, for example after the
+  user edits a From or To date manually.
 
 ## Custom dates
 
-- The From input accepts dates from the earliest available observation through
-  the current To value.
-- The To input accepts dates from the current From value through today (UTC).
-- Both inputs render the resolved range, not the raw saved values, so a
-  clamped or defaulted range is visible.
+- The From input accepts any valid date through today (UTC).
+- The To input accepts any valid date through today (UTC).
+- Both inputs render the resolved range, not the raw saved values, so the
+  active preset or a defaulted range is visible.
+- Editing either date switches the menu to `Custom dates` and starts from the
+  range currently shown, not from stale saved values.
 - Moving From past To moves To forward to the same date.
 - Moving To before From moves From back to the same date.
 - Clearing an input or entering an incomplete date is ignored; the previous
@@ -88,8 +92,10 @@ time-zone or non-UTC local dates, and ESI fetch or cache changes.
 ## Settings persistence
 
 - Settings continue to use the `apolloeve-chart-settings` local-storage key.
-- Stored fields remain candle unit, start date, end date, and panel mode, plus
-  a version marker used only to migrate the old range behavior.
+- Stored fields are candle unit, start date, end date, active preset, and panel
+  mode, plus a version marker used only to migrate the old range behavior.
+- The active preset is stored so the menu shows it after reload; a preset is
+  recomputed from today and the current item's history when it is resolved.
 - Settings written before this phase may end at the old data edge, the latest
   observation. On first load after this phase, treat those settings as having
   no saved range and apply the today-anchored default instead of carrying the
@@ -110,9 +116,9 @@ time-zone or non-UTC local dates, and ESI fetch or cache changes.
 
 - Range calculation lives in `src/app/history-range.ts` and imports nothing
   from React or Next.js, so it can be tested directly.
-- It exports bounds lookup, UTC today, and a pure resolver that takes the
-  history rows, the saved range, and today's date and returns the resolved
-  range or `null` for empty history.
+- It exports bounds lookup, UTC today, preset windows, and a pure resolver that
+  takes the history rows, the saved selection (dates plus active preset), and
+  today's date and returns the resolved range or `null` for empty history.
 - The panel uses the resolver for the initial range and for every settings
   change; no second copy of the clamping rules remains in the component.
 - The pending `feat/history-end-date-today` branch is the starting point for
@@ -122,12 +128,17 @@ time-zone or non-UTC local dates, and ESI fetch or cache changes.
 
 - [x] The Range menu offers exactly 1 week, 1 month, 3 months, 1 year, and All
       available, and each selects the documented window.
+- [x] The menu shows the active preset after selection and after reload, and
+      shows `1 year` on first load.
 - [x] Every preset and the default range ends at the current UTC date, even
       when the newest ESI observation is older.
 - [x] Today is inside every preset window even when ESI has no observation for
       it; no bar is fabricated for a missing day.
-- [x] Custom From and To inputs select any ordered range inside the available
-      history.
+- [x] Viewing an item with short history keeps the full preset window and does
+      not shrink the saved shared range; returning to a long-history item shows
+      the full range again.
+- [x] Custom From and To inputs select any ordered range ending no later than
+      today.
 - [x] The To date can be set through the current UTC date even when the latest
       ESI observation is earlier.
 - [x] A To date after today is clamped by the resolver and cannot be entered
@@ -143,25 +154,28 @@ time-zone or non-UTC local dates, and ESI fetch or cache changes.
 - [x] Settings saved by the previous version at the old data edge migrate once
       to the today-anchored default instead of keeping the chart ending before
       today.
-- [x] A saved range outside the available bounds falls back to the default
-      one-year range and is rewritten.
+- [x] A custom range outside the item's observations is preserved rather than
+      clamped to the earliest observation.
 - [x] Range resolution and the absorbed end-date-through-today cases are
       covered by fixture tests in the UI-free module.
 - [x] `npm run typecheck`, `npm test`, and `npm run build` pass.
 
 ## Verification notes
 
-Implemented 2026-11-29.
+Implemented 2026-11-29. Updated 2026-12-01 so presets keep their full window
+for short-history items and the menu shows the active preset.
 
 - `src/app/history-range.test.ts` covers the observation bounds, the
-  today-anchored default, all five presets, clamping to the earliest
-  observation and today, empty windows, deliberate past end dates, and
-  out-of-bounds fallback. It uses the committed `history-forge-tritanium`
-  fixture (earliest 2025-10-01, latest 2026-11-18).
-- `src/app/chart-settings.test.ts` covers the range-version migration: settings
-  from before this phase discard their dates but keep the candle unit, while
-  current settings keep valid dates and fall back on invalid values.
-- The panel renders the five presets, ends them at today, caps the To input at
-  the current UTC date, and uses the shared resolver for the price chart,
-  volume chart, and plotted-data table.
-- `npm run typecheck`, `npm test` (122 tests), and `npm run build` pass.
+  today-anchored default, all five presets, full-length preset and custom
+  windows for short-history items, today capping, empty windows, deliberate
+  past end dates, and default fallback. It uses the committed
+  `history-forge-tritanium` fixture (earliest 2025-10-01, latest 2026-11-18).
+- `src/app/chart-settings.test.ts` covers the range-version migration and the
+  stored active preset: settings from before this phase discard their dates but
+  keep the candle unit, current preset settings keep the preset, and current
+  custom settings keep valid dates.
+- The panel renders the five presets, shows the stored preset, ends them at
+  today, caps both date inputs at the current UTC date, switches to
+  `Custom dates` on a manual edit, and uses the shared resolver for the price
+  chart, volume chart, and plotted-data table.
+- `npm run typecheck`, `npm test` (126 tests), and `npm run build` pass.
