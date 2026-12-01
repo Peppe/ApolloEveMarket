@@ -118,24 +118,27 @@ indicators, annotations, export, server persistence, and account features.
 
 ## Date range and zoom
 
-- The default date range is 1 year of available ESI history.
+- The default date range is one year ending at the current UTC date.
 - The range control allows zooming in and out over the available data.
 - The range control also supports a visible start/end date selection.
-- If fewer than 1 year of records are available, show all available records.
+- If fewer than 1 year of records are available, the window still spans the
+  full year; days without observations stay unplotted.
 - Candles and volume rerender at the same visible start/end boundary.
 - The end date may extend through the current UTC date even when the latest
   ESI observation is earlier; missing dates remain unplotted.
 - Phase 13 extends this section: the default range and every preset end at the
   current UTC date, presets are 1 week, 1 month, 3 months, 1 year and all
-  available, and saved ranges from before Phase 13 migrate once to the new
-  default. See `phase-13-date-ranges.md`.
+  available, the menu shows the active preset, and a short-history item never
+  shrinks the shared range. Saved ranges from before Phase 13 migrate once to
+  the new default. See `phase-13-date-ranges.md`.
 - The date range is never inferred from a missing value or current table price.
 
 ## Local storage
 
 - Chart settings persist in browser local storage:
-  candle unit, start date, end date, and selected panel mode. Phase 13 adds a
-  range-version marker used only to migrate settings written before that phase.
+  candle unit, start date, end date, active range preset, and selected panel
+  mode. Phase 13 adds a range-version marker used only to migrate settings
+  written before that phase.
 - Settings carry across different items and hubs.
 - They do not persist an open panel or the selected item.
 - Invalid or unavailable local storage falls back to default settings and does
