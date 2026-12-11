@@ -14,6 +14,7 @@ import {
   type MarketRegion,
   type OrderBook,
   type PriceMode,
+  type HeadingLevel,
 } from "@/market-core";
 import { historyScopeFor } from "./history-scope";
 import { orderBookScopeFor } from "./order-book-scope";
@@ -38,7 +39,11 @@ export interface AppraiseRow {
 }
 
 export type AppraiseTableEntry =
-  | { readonly type: "header"; readonly title: string }
+  | {
+      readonly type: "header";
+      readonly title: string;
+      readonly level: HeadingLevel;
+    }
   | { readonly type: "item"; readonly rowIndex: number };
 
 export interface TotalsRow {
@@ -337,7 +342,7 @@ export async function appraiseAction(
       })),
       entries: result.entries.map((entry) =>
         entry.type === "header"
-          ? { type: "header", title: entry.title }
+          ? { type: "header", title: entry.title, level: entry.level }
           : { type: "item", rowIndex: entry.itemIndex },
       ),
       totals: [

@@ -24,8 +24,9 @@ change that implements them.
   per-order details and cumulative depth.
 - Appraisals are shareable with a URL that restores the inventory and selected
   price scope, then fetches current prices when opened.
-- Inventory lines beginning with `# ` can label visual categories in the
-  results table.
+- Inventory lines beginning with one to five `#` characters can label
+  hierarchical visual categories in the results table, with Markdown-style
+  heading levels.
 - The comparison keeps Jita, Dodixie, Amarr, and Hek fixed, with a fifth,
   searchable region column that defaults to Rens.
 - **Correct before clever.** Prices are derived from live ESI orders, and the
@@ -302,6 +303,7 @@ above in the same change.
 | 11 | Live, per-order buy/sell books with cumulative market depth | `phase-11-order-book.md` | done |
 | 12 | Inventory category headings in the appraisal table | `phase-12-inventory-headings.md` | done |
 | 13 | History range presets, custom dates, and end dates through today | `phase-13-date-ranges.md` | done |
+| 14 | Five-level Markdown-style inventory headings | `phase-14-multilevel-headings.md` | done |
 
 Ordering constraints: phase 1 must be testable with no network (fixtures);
 phase 2 must not add ESI calls of its own; phase 3 must not change prices,

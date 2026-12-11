@@ -60,6 +60,7 @@ export type {
 export { parseInventory } from "./parse";
 export type {
   ParseResult,
+  HeadingLevel,
   ParsedInventoryEntry,
   ParsedItem,
   RejectedLine,

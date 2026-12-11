@@ -316,7 +316,10 @@ function Results({
             {view.entries.map((entry, entryIndex) => {
               if (entry.type === "header") {
                 return (
-                  <tr className="category-heading" key={`header-${entryIndex}`}>
+                  <tr
+                    className={`category-heading category-heading-level-${entry.level}`}
+                    key={`header-${entryIndex}`}
+                  >
                     <th colSpan={3 + view.hubs.length} scope="row">
                       {entry.title}
                     </th>
