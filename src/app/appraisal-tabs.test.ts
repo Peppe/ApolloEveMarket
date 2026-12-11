@@ -5,6 +5,7 @@ import {
   migrateLegacyAppraisal,
   parseSavedAppraisals,
   resolveSharedAppraisal,
+  updateAppraisalTab,
 } from "./appraisal-tabs";
 
 describe("appraisal tabs", () => {
@@ -24,6 +25,20 @@ describe("appraisal tabs", () => {
       text: "Tritanium 10\n",
       mode: "region",
     });
+  });
+
+  it("saves submitted text to the tab identified by its submitted id", () => {
+    const tabs = [
+      { id: "first", name: "First", text: "Old input", mode: "region" as const },
+      { id: "second", name: "Second", text: "Other input", mode: "station" as const },
+    ];
+
+    expect(
+      updateAppraisalTab(tabs, "first", { text: "New input" }),
+    ).toEqual([
+      { ...tabs[0], text: "New input" },
+      tabs[1],
+    ]);
   });
 
   it("restores a valid saved tab list and selected tab", () => {

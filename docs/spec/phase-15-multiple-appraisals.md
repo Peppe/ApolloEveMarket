@@ -119,6 +119,8 @@ parsing, chart settings, or share-link encoding.
       current data; activating an empty tab does not issue a price request.
 - [x] Tab order, names, inventory text, scope, and active selection persist
       across reloads, and legacy single-appraisal state migrates without loss.
+- [x] Appraising edited inventory saves the submitted text to that tab; switching
+      away and back retains the edited inventory.
 - [x] A normal visit restores and appraises only the last active tab; a first
       visit retains the existing sample behavior.
 - [x] Opening a valid share link selects the first matching tab without
@@ -134,11 +136,11 @@ parsing, chart settings, or share-link encoding.
 ## Verification notes
 
 Implemented 2026-12-11. Tab persistence and validation, legacy migration,
-exact share matching, and append behavior are covered by
-`src/app/appraisal-tabs.test.ts`. Browser checks covered add, rename, close,
-restore after reload, and confirmed that activating an empty tab issues no
-appraisal request.
+exact share matching, append behavior, and saving submitted text to its tab
+are covered by `src/app/appraisal-tabs.test.ts`. Browser checks covered add,
+rename, close, restore after reload, and confirmed that activating an empty tab
+issues no appraisal request.
 
 - `npm run typecheck` passes.
-- `npm test` passes (141 tests).
+- `npm test` passes (142 tests).
 - `npm run build` passes.

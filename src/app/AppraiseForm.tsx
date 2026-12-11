@@ -37,6 +37,7 @@ import {
   migrateLegacyAppraisal,
   parseSavedAppraisals,
   resolveSharedAppraisal,
+  updateAppraisalTab,
   type AppraisalTab,
 } from "./appraisal-tabs";
 
@@ -47,6 +48,10 @@ const LEGACY_LAST_APPRAISAL_KEY = "apolloeve-last-appraisal";
 const CUSTOM_REGION_KEY = "apolloeve-custom-region";
 
 type Mode = "region" | "station" | "system";
+
+function isMode(value: unknown): value is Mode {
+  return value === "region" || value === "station" || value === "system";
+}
 
 interface HistorySelection {
   readonly typeId: number;
@@ -577,15 +582,13 @@ export function AppraiseForm() {
   const invalidShareLink = useRef(false);
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? tabs[0];
   const text = activeTab?.text ?? "";
-  const mode = activeTab?.mode ?? "region";
+  const mode: Mode = activeTab?.mode ?? "region";
 
   function updateTab(
     tabId: string,
     changes: Partial<Pick<AppraisalTab, "name" | "text" | "mode">>,
   ) {
-    setTabs((current) =>
-      current.map((tab) => (tab.id === tabId ? { ...tab, ...changes } : tab)),
-    );
+    setTabs((current) => updateAppraisalTab(current, tabId, changes));
   }
 
   useEffect(() => {
@@ -749,33 +752,44 @@ export function AppraiseForm() {
     if (text.trim() !== "") formRef.current?.requestSubmit();
   }, [activeTabId, customRegion, regionsHydrated, tabs, text]);
 
-  // The mode is injected into FormData from React state instead of living in a
-  // form field: React resets form fields when a server action completes, and a
-  // radio's checked state is exactly what that reset breaks.
+  // Capture the active tab and scope in the submitted data so the action saves
+  // the input against the tab that actually owned the form submission.
   const [state, formAction, pending] = useActionState(
     async (previous: AppraiseState, formData: FormData) => {
-      if (activeTab === undefined) return previous;
-      const submittedTab = activeTab;
+      const submittedTabId = formData.get("appraisalTabId");
+      const rawMode = formData.get("mode");
+      const submittedMode = isMode(rawMode) ? rawMode : null;
+      if (
+        typeof submittedTabId !== "string" ||
+        submittedTabId === "" ||
+        submittedMode === null
+      ) {
+        return {
+          ...previous,
+          status: "error" as const,
+          mode,
+          message: "Could not identify the active appraisal. Please try again.",
+        };
+      }
       const submittedText = String(formData.get("text") ?? "");
       if (
         invalidShareLink.current &&
         submittedText.trim() === ""
       ) {
-        setResultTabId(submittedTab.id);
+        setResultTabId(submittedTabId);
         return {
           ...previous,
           status: "error" as const,
           message: "Enter an inventory before appraising this invalid link.",
-          mode: submittedTab.mode,
+          mode: submittedMode,
         };
       }
       const appraisalText =
         submittedText.trim() === "" ? SAMPLE_TEXT : submittedText;
-      setResultTabId(submittedTab.id);
-      updateTab(submittedTab.id, { text: appraisalText });
+      setResultTabId(submittedTabId);
+      updateTab(submittedTabId, { text: appraisalText });
       formData.set("text", appraisalText);
-      formData.set("mode", submittedTab.mode);
-      formData.set("customRegionId", String(customRegion.id));
+      formData.set("mode", submittedMode);
       const result = await appraiseAction(previous, formData);
       const parsedItemCount = parseInventory(appraisalText).items.length;
       if (
@@ -792,7 +806,7 @@ export function AppraiseForm() {
       try {
         const fragment = await encodeSharedAppraisal(
           appraisalText,
-          submittedTab.mode,
+          submittedMode,
         );
         updateShareFragment(fragment);
         invalidShareLink.current = false;
@@ -967,6 +981,12 @@ export function AppraiseForm() {
       </div>
 
       <form ref={formRef} action={formAction}>
+        <input
+          type="hidden"
+          name="appraisalTabId"
+          value={activeTab?.id ?? ""}
+        />
+        <input type="hidden" name="mode" value={mode} />
         <input type="hidden" name="customRegionId" value={customRegion.id} />
         {storageWarning !== null && (
           <p className="warning">

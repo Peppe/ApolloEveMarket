@@ -26,6 +26,14 @@ export function migrateLegacyAppraisal(
   return { ...createAppraisalTab(id), text };
 }
 
+export function updateAppraisalTab(
+  tabs: readonly AppraisalTab[],
+  tabId: string,
+  changes: Partial<Pick<AppraisalTab, "name" | "text" | "mode">>,
+): readonly AppraisalTab[] {
+  return tabs.map((tab) => (tab.id === tabId ? { ...tab, ...changes } : tab));
+}
+
 function isPriceMode(value: unknown): value is PriceMode {
   return value === "region" || value === "system" || value === "station";
 }
