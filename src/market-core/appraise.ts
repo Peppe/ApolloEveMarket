@@ -14,6 +14,7 @@ import {
 import { normalizeName, type ResolveResult } from "./resolve";
 import {
   parseInventory,
+  type HeadingLevel,
   type RejectedLine,
 } from "./parse";
 
@@ -80,7 +81,11 @@ export interface AppraiseResult {
 }
 
 export type AppraiseResultEntry =
-  | { readonly type: "header"; readonly title: string }
+  | {
+      readonly type: "header";
+      readonly title: string;
+      readonly level: HeadingLevel;
+    }
   | { readonly type: "item"; readonly itemIndex: number };
 
 const DEFAULT_CONCURRENCY = 6;
@@ -216,17 +221,37 @@ export async function appraise(
     priced.map((entry, itemIndex) => [entry.parsedIndex, itemIndex]),
   );
   const resultEntries: AppraiseResultEntry[] = [];
-  let pendingHeader: string | null = null;
-  for (const entry of parsed.entries) {
+  const activeHeaders: {
+    readonly title: string;
+    readonly level: HeadingLevel;
+    readonly sourceIndex: number;
+  }[] = [];
+  const visibleHeaders = new Set<number>();
+  for (const [sourceIndex, entry] of parsed.entries.entries()) {
     if (entry.type === "header") {
-      pendingHeader = entry.title;
+      while (
+        activeHeaders.length > 0 &&
+        (activeHeaders[activeHeaders.length - 1]?.level ?? 0) >= entry.level
+      ) {
+        activeHeaders.pop();
+      }
+      activeHeaders.push({
+        title: entry.title,
+        level: entry.level,
+        sourceIndex,
+      });
       continue;
     }
     const itemIndex = pricedItemIndexes.get(entry.itemIndex);
     if (itemIndex === undefined) continue;
-    if (pendingHeader !== null) {
-      resultEntries.push({ type: "header", title: pendingHeader });
-      pendingHeader = null;
+    for (const header of activeHeaders) {
+      if (visibleHeaders.has(header.sourceIndex)) continue;
+      resultEntries.push({
+        type: "header",
+        title: header.title,
+        level: header.level,
+      });
+      visibleHeaders.add(header.sourceIndex);
     }
     resultEntries.push({ type: "item", itemIndex });
   }

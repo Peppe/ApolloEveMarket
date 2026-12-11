@@ -28,7 +28,7 @@ describe("parseInventory", () => {
     ]);
     expect(result.entries).toEqual([
       { type: "item", itemIndex: 0 },
-      { type: "header", title: "Gallente" },
+      { type: "header", title: "Gallente", level: 1 },
       { type: "item", itemIndex: 1 },
     ]);
     expect(result.rejected).toEqual([]);
@@ -38,7 +38,7 @@ describe("parseInventory", () => {
     const result = parseInventory("  #   Gallente Ships   \n#   \nTritanium");
 
     expect(result.entries).toEqual([
-      { type: "header", title: "Gallente Ships" },
+      { type: "header", title: "Gallente Ships", level: 1 },
       { type: "item", itemIndex: 0 },
     ]);
     expect(result.rejected).toEqual([
@@ -46,6 +46,34 @@ describe("parseInventory", () => {
         line: 2,
         raw: "#   ",
         reason: "section heading must include a title",
+      },
+    ]);
+  });
+
+  it("parses five heading levels and rejects deeper headings", () => {
+    const result = parseInventory(
+      [
+        "# Level one",
+        "## Level two",
+        "### Level three",
+        "#### Level four",
+        "##### Level five",
+        "###### Unsupported",
+      ].join("\n"),
+    );
+
+    expect(result.entries).toEqual([
+      { type: "header", title: "Level one", level: 1 },
+      { type: "header", title: "Level two", level: 2 },
+      { type: "header", title: "Level three", level: 3 },
+      { type: "header", title: "Level four", level: 4 },
+      { type: "header", title: "Level five", level: 5 },
+    ]);
+    expect(result.rejected).toEqual([
+      {
+        line: 6,
+        raw: "###### Unsupported",
+        reason: "section heading level must be between 1 and 5",
       },
     ]);
   });
@@ -60,9 +88,9 @@ describe("parseInventory", () => {
       { name: "Hobgoblin I", quantity: 1 },
     ]);
     expect(result.entries).toEqual([
-      { type: "header", title: "Gallente" },
+      { type: "header", title: "Gallente", level: 1 },
       { type: "item", itemIndex: 0 },
-      { type: "header", title: "Caldari" },
+      { type: "header", title: "Caldari", level: 1 },
       { type: "item", itemIndex: 1 },
     ]);
   });

@@ -1,6 +1,6 @@
 # Phase 14 - Multilevel inventory headings
 
-Status: draft
+Status: done (2026-12-11)
 
 Goal: let users organize pasted inventories with five Markdown-style heading
 levels, from `#` through `#####`, and show that hierarchy in the appraisal
@@ -52,18 +52,25 @@ duplicate quantity semantics.
 
 ## Acceptance criteria
 
-- [ ] `# Gallente` parses as a level 1 heading and `## Frigates` as a level 2
+- [x] `# Gallente` parses as a level 1 heading and `## Frigates` as a level 2
       heading, through `#####` as level 5; none are parsed as items.
-- [ ] Heading level and title survive parsing and appraisal without losing
+- [x] Heading level and title survive parsing and appraisal without losing
       hierarchy or input order.
-- [ ] A child heading retains its shallower active headings as ancestors; a
+- [x] A child heading retains its shallower active headings as ancestors; a
       same-level heading replaces its previous sibling for following items.
-- [ ] Empty titles and headings deeper than level 5 are rejected clearly.
-- [ ] Results render the five heading levels distinctly and span all table
+- [x] Empty titles and headings deeper than level 5 are rejected clearly.
+- [x] Results render the five heading levels distinctly and span all table
       columns.
-- [ ] Headings with no resolved, priced descendants are omitted, while
+- [x] Headings with no resolved, priced descendants are omitted, while
       headings with priced descendants remain in the correct order.
-- [ ] Existing heading-free input, duplicate merging, input limits, pricing
+- [x] Existing heading-free input, duplicate merging, input limits, pricing
       totals, and panel interactions remain correct.
-- [ ] The feature is covered by parser and results tests.
-- [ ] `npm run typecheck`, `npm test`, and `npm run build` pass.
+- [x] The feature is covered by parser and results tests.
+- [x] `npm run typecheck`, `npm test`, and `npm run build` pass.
+
+## Verification notes
+
+Implemented 2026-12-11. Parser tests cover all five levels, invalid deeper
+levels, and empty titles. Appraisal tests cover nested paths, sibling
+replacement, empty branches, unresolved items, and duplicate placement.
+`npm run typecheck`, `npm test` (129 tests), and `npm run build` pass.

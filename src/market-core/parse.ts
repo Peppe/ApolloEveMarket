@@ -17,8 +17,14 @@ export interface RejectedLine {
   readonly reason: string;
 }
 
+export type HeadingLevel = 1 | 2 | 3 | 4 | 5;
+
 export type ParsedInventoryEntry =
-  | { readonly type: "header"; readonly title: string }
+  | {
+      readonly type: "header";
+      readonly title: string;
+      readonly level: HeadingLevel;
+    }
   | { readonly type: "item"; readonly itemIndex: number };
 
 export interface ParseResult {
@@ -30,6 +36,17 @@ export interface ParseResult {
 const PLAIN_INT = /^\d+$/;
 const GROUPED_INT = /^\d{1,3}(?:,\d{3})+$/;
 const NUMERIC_LOOKING = /^[+-]?[\d.,]+$/;
+
+function parseHeadingLevel(markerCount: number): HeadingLevel | null {
+  switch (markerCount) {
+    case 1: return 1;
+    case 2: return 2;
+    case 3: return 3;
+    case 4: return 4;
+    case 5: return 5;
+    default: return null;
+  }
+}
 
 function parseQuantity(token: string): { ok: true; value: number } | { ok: false; reason: string } {
   if (GROUPED_INT.test(token)) {
@@ -64,8 +81,19 @@ export function parseInventory(text: string): ParseResult {
     if (line === "") return;
 
     const unindented = raw.trimStart();
-    if (unindented.startsWith("# ")) {
-      const title = unindented.slice(2).trim();
+    const heading = /^(#+) (.*)$/.exec(unindented);
+    if (heading !== null) {
+      const markerCount = heading[1]?.length ?? 0;
+      const level = parseHeadingLevel(markerCount);
+      if (level === null) {
+        rejected.push({
+          line: index + 1,
+          raw,
+          reason: "section heading level must be between 1 and 5",
+        });
+        return;
+      }
+      const title = (heading[2] ?? "").trim();
       if (title === "") {
         rejected.push({
           line: index + 1,
@@ -74,7 +102,7 @@ export function parseInventory(text: string): ParseResult {
         });
         return;
       }
-      entries.push({ type: "header", title });
+      entries.push({ type: "header", title, level });
       return;
     }
 

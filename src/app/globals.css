@@ -384,6 +384,31 @@ button:focus-visible,
   font-weight: 700;
 }
 
+.prices tbody .category-heading-level-1 > th {
+  padding-left: 0.75rem;
+  font-size: 0.95rem;
+}
+
+.prices tbody .category-heading-level-2 > th {
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+}
+
+.prices tbody .category-heading-level-3 > th {
+  padding-left: 1.75rem;
+  font-size: 0.85rem;
+}
+
+.prices tbody .category-heading-level-4 > th {
+  padding-left: 2.25rem;
+  font-size: 0.8rem;
+}
+
+.prices tbody .category-heading-level-5 > th {
+  padding-left: 2.75rem;
+  font-size: 0.75rem;
+}
+
 .item-identity {
   display: inline-flex;
   align-items: center;

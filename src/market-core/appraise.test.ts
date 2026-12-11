@@ -153,10 +153,71 @@ describe("appraise", () => {
 
     expect(result.entries).toEqual([
       { type: "item", itemIndex: 0 },
-      { type: "header", title: "Caldari" },
+      { type: "header", title: "Caldari", level: 1 },
       { type: "item", itemIndex: 1 },
     ]);
     expect(result.items.map((item) => item.quantity)).toEqual([3, 1]);
+  });
+
+  it("preserves nested heading paths and omits empty branches", async () => {
+    const result = await appraise(
+      [
+        "# Ships",
+        "## Empty frigates",
+        "Not An Item",
+        "## Frigates",
+        "Tritanium",
+        "### Tacklers",
+        "Hobgoblin I",
+        "## Cruisers",
+        "PLEX",
+        "# Modules",
+        "tritanium",
+      ].join("\n"),
+      {
+        ...deps(),
+        resolveNames: async (names): Promise<ResolveResult> => {
+          const knownTypes = new Map([
+            ["tritanium", { typeId: 34, name: "Tritanium" }],
+            ["hobgoblin i", { typeId: 2454, name: "Hobgoblin I" }],
+            ["plex", { typeId: 44992, name: "PLEX" }],
+          ]);
+          const types = new Map<string, { typeId: number; name: string }>();
+          const unresolved: string[] = [];
+          for (const name of names) {
+            const key = name.trim().toLowerCase();
+            const type = knownTypes.get(key);
+            if (type === undefined) unresolved.push(key);
+            else types.set(key, type);
+          }
+          return { types, unresolved };
+        },
+      },
+    );
+
+    expect(result.entries).toEqual([
+      { type: "header", title: "Ships", level: 1 },
+      { type: "header", title: "Frigates", level: 2 },
+      { type: "item", itemIndex: 0 },
+      { type: "header", title: "Tacklers", level: 3 },
+      { type: "item", itemIndex: 1 },
+      { type: "header", title: "Cruisers", level: 2 },
+      { type: "item", itemIndex: 2 },
+    ]);
+    expect(result.items.map((item) => item.name)).toEqual([
+      "Tritanium",
+      "Hobgoblin I",
+      "PLEX",
+    ]);
+  });
+
+  it("supports a heading level whose shallower parent is not present", async () => {
+    const result = await appraise("### Standalone\nTritanium", deps());
+
+    expect(result.entries).toEqual([
+      { type: "header", title: "Standalone", level: 3 },
+      { type: "item", itemIndex: 0 },
+    ]);
   });
 
   it("keeps input order and prices nothing when the paste resolves to nothing", async () => {
