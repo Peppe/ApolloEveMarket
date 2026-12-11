@@ -24,6 +24,8 @@ change that implements them.
   per-order details and cumulative depth.
 - Appraisals are shareable with a URL that restores the inventory and selected
   price scope, then fetches current prices when opened.
+- Users can keep multiple named appraisals in local browser storage and switch
+  between them without pricing inactive tabs.
 - Inventory lines beginning with one to five `#` characters can label
   hierarchical visual categories in the results table, with Markdown-style
   heading levels.
@@ -51,6 +53,8 @@ change that implements them.
 - Shared appraisal URLs do not store inventory on the server and do not contain
   saved prices. They carry compressed inventory and scope in a self-contained
   versioned URL fragment; no database or Redis store is required.
+- Multiple appraisal tabs are local to the browser. They do not add accounts,
+  server-side inventory storage, or saved market prices.
 - Not a reprocessing/refining calculator. Quantities are priced as-is.
 
 ## The product in one screen
@@ -304,6 +308,7 @@ above in the same change.
 | 12 | Inventory category headings in the appraisal table | `phase-12-inventory-headings.md` | done |
 | 13 | History range presets, custom dates, and end dates through today | `phase-13-date-ranges.md` | done |
 | 14 | Five-level Markdown-style inventory headings | `phase-14-multilevel-headings.md` | done |
+| 15 | Multiple locally saved, named appraisal tabs | `phase-15-multiple-appraisals.md` | done |
 
 Ordering constraints: phase 1 must be testable with no network (fixtures);
 phase 2 must not add ESI calls of its own; phase 3 must not change prices,

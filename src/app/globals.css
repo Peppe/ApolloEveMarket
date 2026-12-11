@@ -69,6 +69,89 @@ h6 {
   width: 100%;
 }
 
+.appraisal-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0 0 1rem;
+  padding: 0.1rem 0.1rem 0.45rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.appraisal-tab {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 7px 7px 0 0;
+  background: var(--surface);
+}
+
+.appraisal-tab.active {
+  border-color: var(--accent);
+  background: var(--surface-selected);
+}
+
+.appraisal-tab-name,
+.appraisal-tab-editor {
+  min-width: 5rem;
+  max-width: min(16rem, 45vw);
+  padding: 0.45rem 0.7rem;
+  border: 0;
+  border-radius: 6px 0 0 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.appraisal-tab-name {
+  cursor: pointer;
+}
+
+.appraisal-tab-name:hover,
+.appraisal-tab-close:hover,
+.appraisal-tab-add:hover {
+  background: var(--surface-hover);
+}
+
+.appraisal-tab-editor {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.appraisal-tab-close,
+.appraisal-tab-add {
+  flex: 0 0 auto;
+  padding: 0.4rem 0.65rem;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.appraisal-tab-close {
+  padding-inline: 0.5rem;
+}
+
+.appraisal-tab-add {
+  min-width: 2.2rem;
+  min-height: 2.2rem;
+  border: 1px dashed var(--border-strong);
+  color: var(--accent-hover);
+  font-size: 1.2rem;
+}
+
+.appraisal-tab-close:disabled,
+.appraisal-tab-add:disabled,
+.appraisal-tab-name:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 .appraise form {
   display: flex;
   flex-direction: column;

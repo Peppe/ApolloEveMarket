@@ -19,8 +19,8 @@ export default function Home() {
 
       <p className="footnote">
         Prices come from live EVE ESI market orders, cached exactly as long as
-        CCP says they are current. Your last input and custom region preference
-        are saved only in this browser; appraisals are not stored on the server.
+        CCP says they are current. Your appraisals and custom region preference
+        are saved only in this browser; prices are not stored on the server.
       </p>
     </main>
   );

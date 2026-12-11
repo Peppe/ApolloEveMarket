@@ -31,13 +31,27 @@ import {
   encodeSharedAppraisal,
   MAX_SHARED_TEXT_LENGTH,
 } from "./share-link";
+import {
+  APPRAISAL_TABS_VERSION,
+  createAppraisalTab,
+  migrateLegacyAppraisal,
+  parseSavedAppraisals,
+  resolveSharedAppraisal,
+  updateAppraisalTab,
+  type AppraisalTab,
+} from "./appraisal-tabs";
 
 const initialState: AppraiseState = { status: "idle", mode: "region" };
 const SAMPLE_TEXT = "Tritanium 1000000\nHobgoblin I 10\nIshtar 1";
-const LAST_APPRAISAL_KEY = "apolloeve-last-appraisal";
+const APPRAISAL_TABS_KEY = "apolloeve-appraisal-tabs";
+const LEGACY_LAST_APPRAISAL_KEY = "apolloeve-last-appraisal";
 const CUSTOM_REGION_KEY = "apolloeve-custom-region";
 
 type Mode = "region" | "station" | "system";
+
+function isMode(value: unknown): value is Mode {
+  return value === "region" || value === "station" || value === "system";
+}
 
 interface HistorySelection {
   readonly typeId: number;
@@ -545,26 +559,37 @@ function Rejected({ view }: { view: AppraiseView }) {
 }
 
 export function AppraiseForm() {
-  // Controlled on purpose: an uncontrolled textarea lost its value when the
-  // result re-rendered, so "toggle scope" silently submitted an empty box
-  // (observed in a real browser on 2026-11-19).
-  const [text, setText] = useState("");
-  const [mode, setMode] = useState<Mode>("region");
+  const [tabs, setTabs] = useState<readonly AppraisalTab[]>([
+    createAppraisalTab("initial"),
+  ]);
+  const [activeTabId, setActiveTabId] = useState("initial");
   const [hydrated, setHydrated] = useState(false);
   const [regionsHydrated, setRegionsHydrated] = useState(false);
   const [regions, setRegions] = useState<readonly MarketRegion[]>([]);
   const [customRegion, setCustomRegion] =
     useState<MarketRegion>(DEFAULT_CUSTOM_REGION);
   const [regionError, setRegionError] = useState<string | null>(null);
-  const [storageUnavailable, setStorageUnavailable] = useState(false);
+  const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [shareError, setShareError] = useState<string | null>(null);
   const [openHistory, setOpenHistory] = useState<HistorySelection | null>(null);
   const [panelMode, setPanelMode] = useState<MarketPanelMode>("history");
+  const [editingTabId, setEditingTabId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState("");
+  const [resultTabId, setResultTabId] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const submitAfterModeChange = useRef(false);
-  const submitAfterRegionChange = useRef(false);
+  const submitAfterActivation = useRef(false);
   const submitAfterRestore = useRef(false);
   const invalidShareLink = useRef(false);
+  const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? tabs[0];
+  const text = activeTab?.text ?? "";
+  const mode: Mode = activeTab?.mode ?? "region";
+
+  function updateTab(
+    tabId: string,
+    changes: Partial<Pick<AppraisalTab, "name" | "text" | "mode">>,
+  ) {
+    setTabs((current) => updateAppraisalTab(current, tabId, changes));
+  }
 
   useEffect(() => {
     let active = true;
@@ -587,7 +612,9 @@ export function AppraiseForm() {
             result.regions.find((region) => region.id === savedRegionId) ??
             DEFAULT_CUSTOM_REGION;
         } catch {
-          setStorageUnavailable(true);
+          setStorageWarning(
+            "Browser storage is unavailable; app preferences cannot be remembered.",
+          );
         }
         setCustomRegion(selected);
       })
@@ -610,44 +637,85 @@ export function AppraiseForm() {
 
   useEffect(() => {
     let active = true;
-    const fragment = window.location.hash;
-    if (fragment !== "") {
-      void decodeSharedAppraisal(fragment)
-        .then((shared) => {
+    async function restoreAppraisals() {
+      let restoredTabs: readonly AppraisalTab[] = [
+        createAppraisalTab(crypto.randomUUID()),
+      ];
+      let restoredActiveId = restoredTabs[0]?.id ?? "initial";
+      let shouldAppraise = false;
+
+      try {
+        const savedTabs = window.localStorage.getItem(APPRAISAL_TABS_KEY);
+        if (savedTabs !== null) {
+          const parsed = parseSavedAppraisals(savedTabs);
+          if (parsed === null) {
+            setStorageWarning(
+              "Saved appraisals could not be restored; start with a new appraisal.",
+            );
+          } else {
+            restoredTabs = parsed.tabs;
+            restoredActiveId = parsed.activeTabId;
+            const selectedTab = restoredTabs.find(
+              (tab) => tab.id === restoredActiveId,
+            );
+            shouldAppraise =
+              selectedTab !== undefined && selectedTab.text.trim() !== "";
+          }
+        } else {
+          const savedText = window.localStorage.getItem(
+            LEGACY_LAST_APPRAISAL_KEY,
+          );
+          if (savedText?.trim()) {
+            const legacyTab = migrateLegacyAppraisal(
+              restoredActiveId,
+              savedText,
+            );
+            restoredTabs = [legacyTab];
+            restoredActiveId = legacyTab.id;
+            shouldAppraise = true;
+          }
+        }
+      } catch {
+        setStorageWarning(
+          "Browser storage is unavailable; app preferences cannot be remembered.",
+        );
+      }
+
+      const fragment = window.location.hash;
+      if (fragment !== "") {
+        try {
+          const shared = await decodeSharedAppraisal(fragment);
           if (!active) return;
           invalidShareLink.current = false;
-          setText(shared.text);
-          setMode(shared.mode);
-          submitAfterRestore.current = true;
-        })
-        .catch((error: unknown) => {
+          const resolution = resolveSharedAppraisal(
+            restoredTabs,
+            shared.text,
+            shared.mode,
+            () => crypto.randomUUID(),
+          );
+          restoredTabs = resolution.tabs;
+          restoredActiveId = resolution.activeTabId;
+          shouldAppraise = true;
+        } catch (error: unknown) {
           if (!active) return;
+          shouldAppraise = false;
           invalidShareLink.current = true;
           setShareError(
             error instanceof Error
               ? `Invalid share link: ${error.message}`
               : "Invalid share link. Check the URL and try again.",
           );
-        })
-        .finally(() => {
-          if (active) setHydrated(true);
-        });
-      return () => {
-        active = false;
-      };
-    }
-
-    try {
-      const savedText = window.localStorage.getItem(LAST_APPRAISAL_KEY);
-      if (savedText?.trim()) {
-        setText(savedText);
-        submitAfterRestore.current = true;
+        }
       }
-    } catch {
-      setStorageUnavailable(true);
-    } finally {
+
+      if (!active) return;
+      setTabs(restoredTabs);
+      setActiveTabId(restoredActiveId);
+      submitAfterRestore.current = shouldAppraise;
       setHydrated(true);
     }
+
+    void restoreAppraisals();
 
     return () => {
       active = false;
@@ -657,36 +725,71 @@ export function AppraiseForm() {
   useEffect(() => {
     if (!hydrated || !regionsHydrated || !submitAfterRestore.current) return;
     submitAfterRestore.current = false;
-    formRef.current?.requestSubmit();
+    if (text.trim() !== "") formRef.current?.requestSubmit();
   }, [hydrated, regionsHydrated, text, mode]);
 
-  // The mode is injected into FormData from React state instead of living in a
-  // form field: React resets form fields when a server action completes, and a
-  // radio's checked state is exactly what that reset breaks.
+  useEffect(() => {
+    if (!hydrated || tabs.length === 0 || activeTab === undefined) return;
+    try {
+      window.localStorage.setItem(
+        APPRAISAL_TABS_KEY,
+        JSON.stringify({
+          version: APPRAISAL_TABS_VERSION,
+          tabs,
+          activeTabId,
+        }),
+      );
+    } catch {
+      setStorageWarning(
+        "Browser storage is unavailable; app preferences cannot be remembered.",
+      );
+    }
+  }, [activeTab, activeTabId, hydrated, tabs]);
+
+  useEffect(() => {
+    if (!regionsHydrated || !submitAfterActivation.current) return;
+    submitAfterActivation.current = false;
+    if (text.trim() !== "") formRef.current?.requestSubmit();
+  }, [activeTabId, customRegion, regionsHydrated, tabs, text]);
+
+  // Capture the active tab and scope in the submitted data so the action saves
+  // the input against the tab that actually owned the form submission.
   const [state, formAction, pending] = useActionState(
     async (previous: AppraiseState, formData: FormData) => {
+      const submittedTabId = formData.get("appraisalTabId");
+      const rawMode = formData.get("mode");
+      const submittedMode = isMode(rawMode) ? rawMode : null;
+      if (
+        typeof submittedTabId !== "string" ||
+        submittedTabId === "" ||
+        submittedMode === null
+      ) {
+        return {
+          ...previous,
+          status: "error" as const,
+          mode,
+          message: "Could not identify the active appraisal. Please try again.",
+        };
+      }
       const submittedText = String(formData.get("text") ?? "");
       if (
         invalidShareLink.current &&
         submittedText.trim() === ""
       ) {
+        setResultTabId(submittedTabId);
         return {
           ...previous,
           status: "error" as const,
           message: "Enter an inventory before appraising this invalid link.",
+          mode: submittedMode,
         };
       }
       const appraisalText =
         submittedText.trim() === "" ? SAMPLE_TEXT : submittedText;
+      setResultTabId(submittedTabId);
+      updateTab(submittedTabId, { text: appraisalText });
       formData.set("text", appraisalText);
-      formData.set("mode", mode);
-      formData.set("customRegionId", String(customRegion.id));
-      setText(appraisalText);
-      try {
-        window.localStorage.setItem(LAST_APPRAISAL_KEY, appraisalText);
-      } catch {
-        setStorageUnavailable(true);
-      }
+      formData.set("mode", submittedMode);
       const result = await appraiseAction(previous, formData);
       const parsedItemCount = parseInventory(appraisalText).items.length;
       if (
@@ -701,7 +804,10 @@ export function AppraiseForm() {
       }
 
       try {
-        const fragment = await encodeSharedAppraisal(appraisalText, mode);
+        const fragment = await encodeSharedAppraisal(
+          appraisalText,
+          submittedMode,
+        );
         updateShareFragment(fragment);
         invalidShareLink.current = false;
         setShareError(null);
@@ -722,40 +828,77 @@ export function AppraiseForm() {
     if (state.view !== undefined) setOpenHistory(null);
   }, [state.view]);
 
-  // Re-price after a scope change, using the action bound to the new mode.
-  useEffect(() => {
-    if (!submitAfterModeChange.current) return;
-    submitAfterModeChange.current = false;
-    formRef.current?.requestSubmit();
-  }, [mode]);
-
   function chooseMode(next: Mode) {
-    if (next === mode) return;
-    setMode(next);
-    // Flipping scope on an empty form should not trigger an error.
-    if (text.trim() !== "") submitAfterModeChange.current = true;
+    if (pending || activeTab === undefined || next === mode) return;
+    updateTab(activeTab.id, { mode: next });
+    setResultTabId(null);
+    setOpenHistory(null);
+    if (text.trim() !== "") submitAfterActivation.current = true;
   }
 
-  useEffect(() => {
-    if (!submitAfterRegionChange.current) return;
-    submitAfterRegionChange.current = false;
-    formRef.current?.requestSubmit();
-  }, [customRegion]);
-
   function chooseRegion(region: MarketRegion) {
-    if (region.id === customRegion.id) return;
+    if (pending || region.id === customRegion.id) return;
     setCustomRegion(region);
     setOpenHistory(null);
     try {
       window.localStorage.setItem(CUSTOM_REGION_KEY, String(region.id));
     } catch {
-      setStorageUnavailable(true);
+      setStorageWarning(
+        "Browser storage is unavailable; app preferences cannot be remembered.",
+      );
     }
-    if (text.trim() !== "") submitAfterRegionChange.current = true;
+    if (text.trim() !== "") submitAfterActivation.current = true;
   }
 
   function resetRegion() {
     chooseRegion(DEFAULT_CUSTOM_REGION);
+  }
+
+  function activateTab(tabId: string) {
+    if (pending || tabId === activeTabId) return;
+    setActiveTabId(tabId);
+    setResultTabId(null);
+    setOpenHistory(null);
+    submitAfterActivation.current = true;
+  }
+
+  function beginRename(tab: AppraisalTab) {
+    if (pending) return;
+    if (tab.id !== activeTabId) activateTab(tab.id);
+    setEditingTabId(tab.id);
+    setEditingName(tab.name);
+  }
+
+  function saveName(tabId: string, name: string) {
+    updateTab(tabId, { name });
+    setEditingTabId(null);
+  }
+
+  function addTab() {
+    if (pending) return;
+    const tab = createAppraisalTab(crypto.randomUUID());
+    setTabs((current) => [...current, tab]);
+    setActiveTabId(tab.id);
+    setResultTabId(null);
+    setOpenHistory(null);
+    setEditingTabId(null);
+  }
+
+  function closeTab(tabId: string) {
+    if (pending || tabs.length <= 1) return;
+    const index = tabs.findIndex((tab) => tab.id === tabId);
+    if (index < 0) return;
+    const remaining = tabs.filter((tab) => tab.id !== tabId);
+    setTabs(remaining);
+    setEditingTabId((current) => (current === tabId ? null : current));
+    if (tabId !== activeTabId) return;
+
+    const nextActive = tabs[index + 1] ?? tabs[index - 1];
+    if (nextActive === undefined) return;
+    setActiveTabId(nextActive.id);
+    setResultTabId(null);
+    setOpenHistory(null);
+    submitAfterActivation.current = true;
   }
 
   function updateShareFragment(fragment: string) {
@@ -766,11 +909,88 @@ export function AppraiseForm() {
 
   return (
     <section className="appraise">
+      <div className="appraisal-tabs" role="group" aria-label="Appraisals">
+        {tabs.map((tab) => (
+          <div
+            className={`appraisal-tab${tab.id === activeTabId ? " active" : ""}`}
+            key={tab.id}
+            onClick={() => activateTab(tab.id)}
+          >
+            {editingTabId === tab.id ? (
+              <input
+                autoFocus
+                className="appraisal-tab-editor"
+                aria-label={`Rename appraisal ${tab.name || "Appraisal"}`}
+                value={editingName}
+                disabled={pending}
+                onChange={(event) => setEditingName(event.target.value)}
+                onBlur={(event) => saveName(tab.id, event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    saveName(tab.id, event.currentTarget.value);
+                  }
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                className="appraisal-tab-name"
+                aria-pressed={tab.id === activeTabId}
+                aria-label={`Rename and select appraisal ${tab.name || "Appraisal"}`}
+                disabled={pending}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  beginRename(tab);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "F2") {
+                    event.preventDefault();
+                    beginRename(tab);
+                  }
+                }}
+              >
+                {tab.name || "Appraisal"}
+              </button>
+            )}
+            {tabs.length > 1 && (
+              <button
+                type="button"
+                className="appraisal-tab-close"
+                aria-label={`Close ${tab.name || "Appraisal"}`}
+                disabled={pending}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  closeTab(tab.id);
+                }}
+              >
+                x
+              </button>
+            )}
+          </div>
+        ))}
+        <button
+          type="button"
+          className="appraisal-tab-add"
+          aria-label="Add appraisal"
+          disabled={pending}
+          onClick={addTab}
+        >
+          +
+        </button>
+      </div>
+
       <form ref={formRef} action={formAction}>
+        <input
+          type="hidden"
+          name="appraisalTabId"
+          value={activeTab?.id ?? ""}
+        />
+        <input type="hidden" name="mode" value={mode} />
         <input type="hidden" name="customRegionId" value={customRegion.id} />
-        {storageUnavailable && (
+        {storageWarning !== null && (
           <p className="warning">
-            Browser storage is unavailable; app preferences cannot be remembered.
+            {storageWarning}
           </p>
         )}
         <label className="field-label" htmlFor="text">
@@ -782,7 +1002,11 @@ export function AppraiseForm() {
           rows={8}
           spellCheck={false}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            if (activeTab !== undefined) {
+              updateTab(activeTab.id, { text: event.target.value });
+            }
+          }}
           onKeyDown={(event) => {
             if (
               event.key !== "Enter" ||
@@ -804,6 +1028,7 @@ export function AppraiseForm() {
               type="button"
               className={mode === "region" ? "seg on" : "seg"}
               aria-pressed={mode === "region"}
+              disabled={pending}
               onClick={() => chooseMode("region")}
             >
               Region
@@ -812,6 +1037,7 @@ export function AppraiseForm() {
               type="button"
               className={mode === "system" ? "seg on" : "seg"}
               aria-pressed={mode === "system"}
+              disabled={pending}
               onClick={() => chooseMode("system")}
             >
               System
@@ -820,6 +1046,7 @@ export function AppraiseForm() {
               type="button"
               className={mode === "station" ? "seg on" : "seg"}
               aria-pressed={mode === "station"}
+              disabled={pending}
               onClick={() => chooseMode("station")}
             >
               Station
@@ -837,11 +1064,17 @@ export function AppraiseForm() {
       </form>
 
       {regionError !== null && <p className="error" role="alert">{regionError}</p>}
-      {state.status === "error" && <p className="error">{state.message}</p>}
+      {!pending &&
+        resultTabId === activeTab?.id &&
+        state.status === "error" && (
+        <p className="error">{state.message}</p>
+      )}
       {shareError !== null && (
         <p className="error" role="alert">{shareError}</p>
       )}
-      {state.view !== undefined && (
+      {!pending &&
+        resultTabId === activeTab?.id &&
+        state.view !== undefined && (
         <Results
           view={state.view}
           regions={regions}
@@ -863,7 +1096,7 @@ export function AppraiseForm() {
             setPanelMode("history");
           }}
         />
-      )}
+        )}
     </section>
   );
 }
