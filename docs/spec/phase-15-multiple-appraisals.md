@@ -1,6 +1,6 @@
 # Phase 15 - Multiple appraisals
 
-Status: draft
+Status: done (2026-12-11)
 
 Goal: let users keep several named inventory appraisals in the browser and
 switch between them, while only requesting current prices for the active tab.
@@ -55,8 +55,10 @@ parsing, chart settings, or share-link encoding.
   appraisal. Inactive tabs do not issue price requests or continue background
   appraisal work.
 - Selecting a tab activates it and appraises its current inventory and scope
-  using the normal server-side appraisal flow. Existing input limits, error
-  handling, pricing behavior, and loading feedback apply.
+  using the normal server-side appraisal flow when its inventory is non-empty.
+  An empty tab remains idle until the user submits; existing empty-submit
+  sample behavior remains unchanged. Existing input limits, error handling,
+  pricing behavior, and loading feedback apply.
 - Editing inventory alone does not appraise it. The active tab's existing
   Appraise action submits that tab's text and scope; edits to one tab do not
   alter another tab.
@@ -103,27 +105,40 @@ parsing, chart settings, or share-link encoding.
 
 ## Acceptance criteria
 
-- [ ] A horizontal tab bar appears after the title and description, with an
+- [x] A horizontal tab bar appears after the title and description, with an
       active tab, one or more appraisal tabs, and a plus control at the end.
-- [ ] A new tab has the name `Appraisal`, empty inventory, and its own price
+- [x] A new tab has the name `Appraisal`, empty inventory, and its own price
       scope; editing or appraising it does not change other tabs.
-- [ ] Clicking a tab name enters edit mode; Enter and blur both save the name
+- [x] Clicking a tab name enters edit mode; Enter and blur both save the name
       and exit edit mode.
-- [ ] Tabs can be closed except when only one remains; closing the active tab
+- [x] Tabs can be closed except when only one remains; closing the active tab
       follows the documented adjacent-tab selection rule.
-- [ ] Only the active tab can trigger appraisal work; inactive tabs issue no
+- [x] Only the active tab can trigger appraisal work; inactive tabs issue no
       price requests while the user works in another tab.
-- [ ] Activating a tab appraises its own inventory and scope with current data.
-- [ ] Tab order, names, inventory text, scope, and active selection persist
+- [x] Activating a non-empty tab appraises its own inventory and scope with
+      current data; activating an empty tab does not issue a price request.
+- [x] Tab order, names, inventory text, scope, and active selection persist
       across reloads, and legacy single-appraisal state migrates without loss.
-- [ ] A normal visit restores and appraises only the last active tab; a first
+- [x] A normal visit restores and appraises only the last active tab; a first
       visit retains the existing sample behavior.
-- [ ] Opening a valid share link selects the first matching tab without
+- [x] Opening a valid share link selects the first matching tab without
       duplicating it, or appends and activates a new tab when none matches.
-- [ ] Opening a valid share link does not overwrite a matching tab's name;
+- [x] Opening a valid share link does not overwrite a matching tab's name;
       invalid links show the existing error and do not modify saved tabs.
-- [ ] Share links continue to encode only exact inventory and price scope,
+- [x] Share links continue to encode only exact inventory and price scope,
       with no stored prices or server-side appraisal state.
-- [ ] Storage unavailability or invalid saved state leaves the app usable and
+- [x] Storage unavailability or invalid saved state leaves the app usable and
       surfaces the existing storage warning where applicable.
-- [ ] `npm run typecheck`, `npm test`, and `npm run build` pass.
+- [x] `npm run typecheck`, `npm test`, and `npm run build` pass.
+
+## Verification notes
+
+Implemented 2026-12-11. Tab persistence and validation, legacy migration,
+exact share matching, and append behavior are covered by
+`src/app/appraisal-tabs.test.ts`. Browser checks covered add, rename, close,
+restore after reload, and confirmed that activating an empty tab issues no
+appraisal request.
+
+- `npm run typecheck` passes.
+- `npm test` passes (141 tests).
+- `npm run build` passes.
