@@ -80,6 +80,9 @@ number would be a lie.
       a table with two rows per item (Sellers then Buyers, each with one price
       per hub), matching totals rows, and the scope label (station name or
       system).
+- [x] Table column headers remain visible at the viewport top while the page
+      scrolls through appraisal results; the results do not have a nested
+      vertical scroll region.
 - [x] Price text is ranked by value across hubs on each row: most expensive red,
       second darker red, middle white, fourth darker green, cheapest bright
       green; ties share a rank and missing prices are unranked.

@@ -391,7 +391,7 @@ button:focus-visible,
 }
 
 .table-wrap {
-  overflow-x: auto;
+  overflow: visible;
   border: 1px solid var(--border);
   border-radius: 8px;
 }
@@ -411,6 +411,9 @@ button:focus-visible,
 }
 
 .prices thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   background: var(--surface);
   color: var(--muted);
   font-family: var(--font-space-mono), ui-monospace, monospace;
@@ -458,11 +461,20 @@ button:focus-visible,
 }
 
 .prices tbody .category-heading > th {
+  --heading-emphasis: 100%;
   padding-top: 0.6rem;
   padding-bottom: 0.6rem;
   border-top: 1px solid var(--border-strong);
-  background: var(--surface-raised);
-  color: var(--accent-hover);
+  background: color-mix(
+    in srgb,
+    var(--surface-raised) var(--heading-emphasis),
+    transparent
+  );
+  color: color-mix(
+    in srgb,
+    var(--accent-hover) var(--heading-emphasis),
+    var(--foreground)
+  );
   font-family: var(--font-space-mono), ui-monospace, monospace;
   font-weight: 700;
 }
@@ -473,21 +485,25 @@ button:focus-visible,
 }
 
 .prices tbody .category-heading-level-2 > th {
+  --heading-emphasis: 80%;
   padding-left: 1.25rem;
   font-size: 0.9rem;
 }
 
 .prices tbody .category-heading-level-3 > th {
+  --heading-emphasis: 60%;
   padding-left: 1.75rem;
   font-size: 0.85rem;
 }
 
 .prices tbody .category-heading-level-4 > th {
+  --heading-emphasis: 40%;
   padding-left: 2.25rem;
   font-size: 0.8rem;
 }
 
 .prices tbody .category-heading-level-5 > th {
+  --heading-emphasis: 20%;
   padding-left: 2.75rem;
   font-size: 0.75rem;
 }

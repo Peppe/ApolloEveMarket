@@ -42,6 +42,8 @@ duplicate quantity semantics.
 - The heading row's visual treatment communicates its level, including
   appropriate indentation or equivalent hierarchy cues while retaining the
   existing theme and readable contrast.
+- Heading colors progress from the existing level 1 treatment toward normal
+  row colors by level 5; level 6 is the normal-row color endpoint.
 - A heading is shown only if at least one resolved, priced item belongs to it
   or to one of its descendant headings. Empty headings and branches containing
   no priced items are omitted.
@@ -59,8 +61,8 @@ duplicate quantity semantics.
 - [x] A child heading retains its shallower active headings as ancestors; a
       same-level heading replaces its previous sibling for following items.
 - [x] Empty titles and headings deeper than level 5 are rejected clearly.
-- [x] Results render the five heading levels distinctly and span all table
-      columns.
+- [x] Results render the five heading levels distinctly with colors that
+  progress toward normal row colors, and span all table columns.
 - [x] Headings with no resolved, priced descendants are omitted, while
       headings with priced descendants remain in the correct order.
 - [x] Existing heading-free input, duplicate merging, input limits, pricing
